@@ -759,6 +759,83 @@ TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery/root/system/etc/recovery.fstab
     )
 
 
+
+def normalize_twrp_product_config(dt_dir: Path, codename: str) -> None:
+    """Convert legacy twrpdtgen Omni product files to the TWRP 12.1 layout.
+
+    The TWRP 12.1 manifest provides vendor/twrp, not vendor/omni. Some
+    twrpdtgen versions still emit omni_<codename>.mk, which makes lunch fail
+    and can cause the TWRP roomservice fallback to fetch a second device tree.
+    Normalize the copied tree before product discovery or compilation.
+    """
+    product_name = f"twrp_{codename}"
+    product_mk = dt_dir / f"{product_name}.mk"
+    legacy_mk = dt_dir / f"omni_{codename}.mk"
+
+    if not product_mk.is_file():
+        if not legacy_mk.is_file():
+            raise FileNotFoundError(
+                f"Cannot prepare TWRP product for {codename}: "
+                f"neither {product_mk.name} nor {legacy_mk.name} exists in {dt_dir}"
+            )
+        legacy_mk.replace(product_mk)
+    elif legacy_mk.exists():
+        legacy_mk.unlink()
+
+    android_products = dt_dir / "AndroidProducts.mk"
+
+    for source in sorted(dt_dir.rglob("*")):
+        if not source.is_file():
+            continue
+        if source.suffix not in {".mk", ".bp", ".sh"}:
+            continue
+
+        try:
+            original = source.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+
+        updated = original.replace("vendor/omni/", "vendor/twrp/")
+        updated = updated.replace(f"omni_{codename}", product_name)
+
+        if source == product_mk:
+            updated, replacements = re.subn(
+                r"(?m)^[ \t]*PRODUCT_NAME[ \t]*:?=[^\r\n]*",
+                f"PRODUCT_NAME := {product_name}",
+                updated,
+            )
+            if replacements == 0:
+                updated = updated.rstrip() + f"\nPRODUCT_NAME := {product_name}\n"
+
+        if source == android_products:
+            product_ref = f"$(LOCAL_DIR)/{product_name}.mk"
+            if product_ref not in updated:
+                updated = updated.rstrip() + f"\n\nPRODUCT_MAKEFILES += {product_ref}\n"
+            lunch_choice = f"{product_name}-eng"
+            if lunch_choice not in updated:
+                updated = updated.rstrip() + f"\nCOMMON_LUNCH_CHOICES += {lunch_choice}\n"
+
+        if source.name == "vendorsetup.sh":
+            lines = [
+                line for line in updated.splitlines()
+                if not re.match(r"^\s*add_lunch_combo\b", line)
+            ]
+            updated = "\n".join(lines)
+            if updated:
+                updated += "\n"
+
+        if updated != original:
+            source.write_text(updated, encoding="utf-8")
+
+    if not android_products.is_file():
+        android_products.write_text(
+            f"PRODUCT_MAKEFILES := \\\n"
+            f"    $(LOCAL_DIR)/{product_name}.mk\n\n"
+            f"COMMON_LUNCH_CHOICES := \\\n"
+            f"    {product_name}-eng\n",
+            encoding="utf-8",
+        )
+
 def patch_recovery_tree(
     dt_dir: Path,
     dump_dir: Path,
@@ -2138,6 +2215,9 @@ def main() -> None:
                 vboot_hdr=vboot_hdr,
                 vkb_hdr=vkb_hdr,
             )
+
+        if args.recovery_flavor == "twrp":
+            normalize_twrp_product_config(dt_dir, dev.codename)
 
         ko_count, ko_names = patch_recovery_tree(
             dt_dir=dt_dir,
