@@ -367,6 +367,7 @@ jobs:
           SRC_DIR: ${{ steps.sync.outputs.src_dir }}
           FLAVOR: ${{ inputs.recovery_flavor }}
           CODENAME: ${{ needs.generate-tree.outputs.codename }}
+          DEVICE_PATH: ${{ needs.generate-tree.outputs.device_path }}
           MAKEFILE_NAME: ${{ needs.generate-tree.outputs.makefile_name }}
           DETECTED_TARGET: ${{ needs.generate-tree.outputs.build_target }}
           TARGET_OVERRIDE: ${{ inputs.build_target_override }}
@@ -377,6 +378,36 @@ jobs:
           ENABLE_FBE: ${{ inputs.enable_fbe }}
         run: |
           cd "$SRC_DIR"
+
+          # Fail early if the generated TWRP product is not registered. Without
+          # this guard, lunch may invoke roomservice and attempt to fetch a
+          # second (incompatible) device tree.
+          if [ "$FLAVOR" = "twrp" ]; then
+            DT_DIR="$SRC_DIR/$DEVICE_PATH"
+            EXPECTED_MAKEFILE="twrp_${CODENAME}"
+            if [ "$MAKEFILE_NAME" != "$EXPECTED_MAKEFILE" ]; then
+              echo "::error::TWRP product mismatch: expected $EXPECTED_MAKEFILE, generator reported $MAKEFILE_NAME."
+              exit 1
+            fi
+            if [ ! -f "$DT_DIR/$EXPECTED_MAKEFILE.mk" ]; then
+              echo "::error::Missing TWRP product makefile: $DT_DIR/$EXPECTED_MAKEFILE.mk"
+              exit 1
+            fi
+            if ! grep -Fq "$EXPECTED_MAKEFILE-eng" "$DT_DIR/AndroidProducts.mk"; then
+              echo "::error::AndroidProducts.mk does not register $EXPECTED_MAKEFILE-eng."
+              exit 1
+            fi
+            if [ ! -f "$SRC_DIR/vendor/twrp/config/common.mk" ]; then
+              echo "::error::TWRP manifest is missing vendor/twrp/config/common.mk."
+              exit 1
+            fi
+            if grep -R -nE "vendor/omni/config/common\\.mk|omni_${CODENAME}" "$DT_DIR" \\
+                --include='*.mk' --include='AndroidProducts.mk'; then
+              echo "::error::Legacy Omni product references remain in the generated TWRP tree."
+              exit 1
+            fi
+          fi
+
           TARGET="$DETECTED_TARGET"
           [ "$TARGET_OVERRIDE" != "auto" ] && TARGET="$TARGET_OVERRIDE"
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
