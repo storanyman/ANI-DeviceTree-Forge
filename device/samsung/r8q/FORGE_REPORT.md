@@ -7,7 +7,7 @@
 | **Android / API** | Android 16 (SDK 36, Shipping API 29) |
 | **Kernel** | `4.19.325-cip136-st20-perf-g50cffe6c51d9` (Non-GKI) |
 | **Partition Layout** | A-only / Dynamic (`super`) |
-| **Recovery Flavor** | `twrp` (`omni_r8q`) |
+| **Recovery Flavor** | `orangefox` (`omni_r8q`) |
 | **Build Target** | `recoveryimage` |
 | **Display** | `1080x2400` (`portrait_hdpi`) |
 | **Generator Engine** | `twrpdtgen + ANI Live Patcher` |

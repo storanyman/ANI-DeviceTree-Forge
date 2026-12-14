@@ -1,10 +1,12 @@
-#
-# Copyright (C) 2026 The Android Open Source Project
-# Copyright (C) 2026 SebaUbuntu's TWRP device tree generator
-#
-# SPDX-License-Identifier: Apache-2.0
-#
-
-add_lunch_combo omni_r8q-user
-add_lunch_combo omni_r8q-userdebug
-add_lunch_combo omni_r8q-eng
+# Auto-generated OrangeFox environment variables by ANI-DeviceTree-Forge
+export FOX_BUILD_DEVICE="r8q"
+export OF_MAINTAINER="ANI-DeviceTree-Forge"
+export OF_AB_DEVICE="0"
+export OF_VIRTUAL_AB_DEVICE="0"
+export OF_SCREEN_H="2400"
+export OF_USE_MAGISKBOOT=1
+export OF_USE_MAGISKBOOT_FOR_ALL_PATCHES=1
+export OF_DONT_PATCH_ENCRYPTED_DEVICE=1
+export OF_NO_TREBLE_COMPATIBILITY_CHECK=1
+export ALLOW_MISSING_DEPENDENCIES=true
+export LC_ALL="C"
