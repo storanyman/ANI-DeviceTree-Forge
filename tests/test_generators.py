@@ -238,28 +238,39 @@ class TestForgeGenerators(unittest.TestCase):
             dt.mkdir(parents=True)
 
             (dt / "omni_r8q.mk").write_text(
-                "$(call inherit-product, vendor/omni/config/common.mk)\\n"
-                "$(call inherit-product, device/samsung/r8q/device.mk)\\n"
-                "PRODUCT_DEVICE := r8q\\n"
-                "PRODUCT_NAME := omni_r8q\\n",
+                "\n".join(
+                    [
+                        "$(call inherit-product, vendor/omni/config/common.mk)",
+                        "$(call inherit-product, device/samsung/r8q/device.mk)",
+                        "PRODUCT_DEVICE := r8q",
+                        "PRODUCT_NAME := omni_r8q",
+                    ]
+                )
+                + "\n",
                 encoding="utf-8",
             )
             (dt / "device.mk").write_text(
-                "$(call inherit-product, vendor/omni/config/common.mk)\\n",
+                "$(call inherit-product, vendor/omni/config/common.mk)\n",
                 encoding="utf-8",
             )
             (dt / "AndroidProducts.mk").write_text(
-                "PRODUCT_MAKEFILES := \\\\n"
-                "    $(LOCAL_DIR)/omni_r8q.mk\\n\\n"
-                "COMMON_LUNCH_CHOICES := \\\\n"
-                "    omni_r8q-user \\\\n"
-                "    omni_r8q-userdebug \\\\n"
-                "    omni_r8q-eng\\n",
+                "\n".join(
+                    [
+                        "PRODUCT_MAKEFILES := \\",
+                        "    $(LOCAL_DIR)/omni_r8q.mk",
+                        "",
+                        "COMMON_LUNCH_CHOICES := \\",
+                        "    omni_r8q-user \\",
+                        "    omni_r8q-userdebug \\",
+                        "    omni_r8q-eng",
+                    ]
+                )
+                + "\n",
                 encoding="utf-8",
             )
             (dt / "vendorsetup.sh").write_text(
-                "add_lunch_combo omni_r8q-eng\\n"
-                "export KEEP_EXISTING_SETUP=1\\n",
+                "add_lunch_combo omni_r8q-eng\n"
+                "export KEEP_EXISTING_SETUP=1\n",
                 encoding="utf-8",
             )
 
