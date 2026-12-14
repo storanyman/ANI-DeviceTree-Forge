@@ -26,6 +26,7 @@ GEN_DIR = REPO_ROOT / "generator"
 sys.path.insert(0, str(GEN_DIR))
 
 from common import extract_dump_archive  # noqa: E402
+import build_recovery_dt  # noqa: E402
 
 
 def _create_synthetic_recovery_zip(dest_zip: Path) -> None:
@@ -231,6 +232,60 @@ def _create_synthetic_rom_tgz(dest_tgz: Path) -> None:
 
 
 class TestForgeGenerators(unittest.TestCase):
+    def test_twrp_normalizes_legacy_twrpdtgen_omni_product(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dt = Path(tmp) / "device" / "samsung" / "r8q"
+            dt.mkdir(parents=True)
+
+            (dt / "omni_r8q.mk").write_text(
+                "$(call inherit-product, vendor/omni/config/common.mk)\\n"
+                "$(call inherit-product, device/samsung/r8q/device.mk)\\n"
+                "PRODUCT_DEVICE := r8q\\n"
+                "PRODUCT_NAME := omni_r8q\\n",
+                encoding="utf-8",
+            )
+            (dt / "device.mk").write_text(
+                "$(call inherit-product, vendor/omni/config/common.mk)\\n",
+                encoding="utf-8",
+            )
+            (dt / "AndroidProducts.mk").write_text(
+                "PRODUCT_MAKEFILES := \\\\n"
+                "    $(LOCAL_DIR)/omni_r8q.mk\\n\\n"
+                "COMMON_LUNCH_CHOICES := \\\\n"
+                "    omni_r8q-user \\\\n"
+                "    omni_r8q-userdebug \\\\n"
+                "    omni_r8q-eng\\n",
+                encoding="utf-8",
+            )
+            (dt / "vendorsetup.sh").write_text(
+                "add_lunch_combo omni_r8q-eng\\n"
+                "export KEEP_EXISTING_SETUP=1\\n",
+                encoding="utf-8",
+            )
+
+            build_recovery_dt.normalize_twrp_product_config(dt, "r8q")
+
+            product = dt / "twrp_r8q.mk"
+            self.assertTrue(product.is_file())
+            self.assertFalse((dt / "omni_r8q.mk").exists())
+            product_text = product.read_text(encoding="utf-8")
+            self.assertIn("vendor/twrp/config/common.mk", product_text)
+            self.assertNotIn("vendor/omni/config/common.mk", product_text)
+            self.assertIn("PRODUCT_NAME := twrp_r8q", product_text)
+
+            device_text = (dt / "device.mk").read_text(encoding="utf-8")
+            self.assertIn("vendor/twrp/config/common.mk", device_text)
+            self.assertNotIn("vendor/omni/config/common.mk", device_text)
+
+            products_text = (dt / "AndroidProducts.mk").read_text(encoding="utf-8")
+            self.assertIn("$(LOCAL_DIR)/twrp_r8q.mk", products_text)
+            self.assertIn("twrp_r8q-eng", products_text)
+            self.assertNotIn("omni_r8q", products_text)
+
+            vendorsetup_text = (dt / "vendorsetup.sh").read_text(encoding="utf-8")
+            self.assertNotIn("add_lunch_combo", vendorsetup_text)
+            self.assertIn("KEEP_EXISTING_SETUP=1", vendorsetup_text)
+
     def test_mode1_recovery_orangefox_and_topological_ko(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
